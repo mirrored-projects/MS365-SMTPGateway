@@ -13,22 +13,23 @@
 # The image is based on nginx/nginx-unprivileged so the process runs as
 # a non-root user (uid 101) and listens on high ports (8080/8443). The
 # compose file maps the conventional host ports 80/443 onto those.
-# (nginx moved it on Docker Hub from nginxinc/nginx-unprivileged, which has
-# received no rebuild since 2026-10-19 - nginx/docker-nginx-unprivileged#434.)
+# (The old `nginxinc/nginx-unprivileged` name on Docker Hub is no longer
+# maintained and stopped receiving rebuilds in October 2026.)
 # =============================================================================
 
 # Base image pinned by digest for reproducible builds and supply-chain safety.
 # The tag is kept for readability; Docker resolves the digest. Digest bumps are
 # automated via Dependabot (.github/dependabot.yml).
-FROM nginx/nginx-unprivileged:1.31-alpine@sha256:60214a103e6f38e953ff957f34b1f2e97a9db801ab2df3821da955d0fe6cadd6
+FROM nginx/nginx-unprivileged:1.31-alpine@sha256:0f745d7ec5cb09d75655840bbb697623f07feff3a35c5d9125c2275639c5bf55
 
 # The unprivileged base image runs as uid 101 ("nginx"). Switch to root only
 # for the build steps that need it, then drop back.
 USER root
 
-# - apk upgrade: Alpine security fixes released after the base image was
-#   built (it is not rebuilt for each one). Patch releases of the image's
-#   Alpine branch only; nginx itself comes from nginx.org and is not touched.
+# - apk upgrade: apply Alpine security fixes the base image does not carry
+#   yet (it is not rebuilt for every Alpine package update). Only patch
+#   releases of the image's own Alpine branch; nginx itself comes from the
+#   nginx.org repository and is not touched.
 # - openssl: required by the self-signed-cert entrypoint (absent from the
 #   alpine base image).
 # - /etc/nginx/certs owned by uid 101: a freshly created `certs` named volume

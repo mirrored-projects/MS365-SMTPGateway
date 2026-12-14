@@ -1,28 +1,37 @@
 # =============================================================================
 # Trivy ignore list — accepted base-image vulnerabilities
 # =============================================================================
-# These CVEs originate from the Debian bookworm base of python:3.12-slim-bookworm
-# (shared by the relay and ui images). Both have NO fixed Debian version
-# available, so they cannot be resolved by patching, `apt-get upgrade`, or
-# rebasing onto a newer base-image digest. They are accepted as documented risk —
-# the "Known Accepted Risks" table in SECURITY.md carries the full rationale and
-# is kept in sync with this list.
+# The relay and ui images share the python:3.12-slim-trixie (Debian 13) base.
+# List here only CVEs that cannot be fixed by patching, `apt-get upgrade` or a
+# newer base-image digest, or that do not apply to these images. Each one is
+# accepted as documented risk — see the "Known Accepted Risks" section in
+# SECURITY.md for the full rationale.
 #
-# Trivy auto-loads this file from the working directory (repo checkout root);
-# the fork-docker-build reusable workflow runs `trivy image` there, so listed
-# CVEs are removed from the report before the CRITICAL gate counts them.
+# This file is auto-loaded by Trivy from the repository root, so the scan in
+# .github/workflows/security-scan.yml (which fails on fixable HIGH/CRITICAL
+# findings) passes with the acceptance recorded in version control.
+# In this fork the fork-docker-build reusable workflow also runs `trivy image`
+# from the checkout root, so the same list applies to its CRITICAL gate.
+# Re-review when fixes ship and drop resolved entries.
 #
-# Reviewed:      2026-11-22  (dropped the four perl-base entries: Trivy no longer
-#                reports them on the bookworm images at any severity)
-# Next review:   2027-02-22  (re-check whether Debian shipped fixes; drop entries)
-# Owner:         kb@de.bauer-group.com
+# Last reviewed: 2026-11-27
 # -----------------------------------------------------------------------------
 
-# zlib1g — integer overflow in minizip's zipOpenNewFileInZip4_6.
-# Debian status: will_not_fix. The vulnerable minizip code is not compiled into
-# Debian's zlib1g, so the library as shipped is not affected. Never fixed upstream.
-CVE-2023-45853
+# The move to Debian 13 cleared the four entries that were listed for Debian 12
+# (CVE-2023-45853 zlib, CVE-2026-8376 and CVE-2026-42496 perl-base,
+# CVE-2025-7458 libsqlite3).
+#
+# Entries may carry an expiry date (`exp:YYYY-MM-DD`): after it Trivy reports
+# the CVE again, which forces a new review instead of a permanent ignore.
 
-# libsqlite3-0 — SQLite integer overflow. Status: affected, no fixed Debian
-# version available. Re-evaluate on next review once Debian ships a patch.
-CVE-2025-7458
+# setuptools 70.3.0 (ui and relay images) — not installed as a package. pip
+# vendors only `pkg_resources` from setuptools 70.3.0 and lists that version in
+# pip/_vendor/vendor.txt, which is what Trivy reports. The vulnerable code is
+# not shipped: CVE-2025-47273 (HIGH) is in setuptools' PackageIndex.download,
+# CVE-2026-59890 (MEDIUM) in its sdist MANIFEST.in handling, and
+# GHSA-xmj3-9gf7-h52w (LOW) in legacy wheel installs on Windows. None of that
+# code is in the image, and nothing is built or installed at runtime. Drop
+# these lines once pip vendors a fixed setuptools (84.1.0 or later).
+CVE-2025-47273 exp:2027-05-31
+CVE-2026-59890 exp:2027-05-31
+GHSA-xmj3-9gf7-h52w exp:2027-05-31

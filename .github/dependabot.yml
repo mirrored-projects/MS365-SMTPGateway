@@ -1,6 +1,21 @@
-# Keep the digest-pinned base images up to date automatically.
-# Dependabot opens a PR whenever a new digest is published for the pinned tags
-# in each Dockerfile; the docker-publish workflow then rebuilds and republishes.
+# Dependabot version updates.
+#
+# Three ecosystems, each checked weekly:
+#   - docker:         digest bumps of the pinned base images (relay, ui, nginx)
+#   - pip:            the pinned Python dependencies (relay, ui, windows)
+#   - github-actions: the actions used by the workflows
+#
+# Every Dependabot PR is checked before it can be merged: security-scan.yml
+# builds and scans the Docker images, smoke-test.yml starts the stack and
+# uses it (UI login with TOTP, every UI page, SMTP AUTH and a queued message),
+# windows-build.yml builds the Windows package. A green build alone does not
+# prove an update works: SQLAlchemy 2.1 and pyotp 2.12 both built fine and
+# broke the app at runtime. After the merge, docker-publish.yml rebuilds and
+# republishes the images.
+#
+# What Dependabot can NOT see, and needs a periodic manual check (see
+# SECURITY.md, "Keeping dependencies up to date"): a base image that is moved
+# to a new name on Docker Hub, and a new Debian release for the Python images.
 version: 2
 updates:
   - package-ecosystem: "docker"
@@ -18,7 +33,7 @@ updates:
       prefix: "build(deps)"
     ignore:
       # Stay on the Python 3.12 line: keep receiving security/patch refreshes
-      # (digest bumps of the 3.12-slim-bookworm tag) but NOT feature jumps
+      # (digest bumps of the 3.12-slim-trixie tag) but NOT feature jumps
       # (3.13, 3.14, ...). Python 3.12 gets upstream security fixes until
       # ~Oct 2028; minor/major upgrades are done deliberately and tested by hand.
       # nginx is intentionally NOT ignored: its minor bumps carry security fixes
@@ -27,3 +42,64 @@ updates:
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
+
+  # The three requirements files pin the same versions and must stay in sync
+  # (see the header of windows/requirements.txt). With `directories` plus a
+  # group, Dependabot updates a dependency in all three files in ONE pull
+  # request, so they cannot drift apart.
+  - package-ecosystem: "pip"
+    directories:
+      - "/relay"
+      - "/ui"
+      - "/windows"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "python"
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      # Minor and patch updates of everything except aiosmtpd: one PR a week.
+      python-minor-patch:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "aiosmtpd"
+        update-types:
+          - "minor"
+          - "patch"
+      # Major updates: one PR per dependency, covering all three files
+      # (without this, each directory gets a PR of its own).
+      python-major:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "aiosmtpd"
+        update-types:
+          - "major"
+        group-by: dependency-name
+      # aiosmtpd always gets its own PR: relay/smtp_handler.py works around two
+      # aiosmtpd 1.4.6 internals (case-sensitive AUTH mechanism lookup, and the
+      # authenticator being called synchronously with AuthResult.handled
+      # defaulting to True). Re-check both before merging a bump.
+      aiosmtpd:
+        patterns:
+          - "aiosmtpd"
+        group-by: dependency-name
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github_actions"
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
